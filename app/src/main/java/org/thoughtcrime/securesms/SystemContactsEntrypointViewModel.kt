@@ -42,10 +42,17 @@ class SystemContactsEntrypointViewModel : ViewModel() {
 
   @WorkerThread
   private fun getContactAction(context: Context, original: Intent): ContactAction {
-    val destination = if (original.data != null && "content" == original.data?.scheme) {
-      getDestinationForSyncAdapter(context, original)
-    } else {
-      getDestinationForView(original)
+    // This entry point is exported, so the intent may come from any app. Malformed input must
+    // fall back to the new-conversation screen instead of crashing the app.
+    val destination = try {
+      if (original.data != null && "content" == original.data?.scheme) {
+        getDestinationForSyncAdapter(context, original)
+      } else {
+        getDestinationForView(original)
+      }
+    } catch (e: Exception) {
+      Log.w(TAG, "Unable to read a destination from the intent.", e)
+      DestinationAndBody("", "")
     }
 
     val destinationAddress = destination.destination
@@ -53,7 +60,16 @@ class SystemContactsEntrypointViewModel : ViewModel() {
       return ContactAction(NewConversationActivity.createIntent(context, destination.body), true)
     }
 
-    val recipient = Recipient.external(destinationAddress!!)
+    val recipient: Recipient? = try {
+      Recipient.external(destinationAddress!!)
+    } catch (e: IllegalArgumentException) {
+      Log.w(TAG, "Unsupported destination in the intent.", e)
+      null
+    } catch (e: AssertionError) {
+      // GroupId.parseOrThrow() reports a malformed group ID as an AssertionError.
+      Log.w(TAG, "Malformed destination in the intent.", e)
+      null
+    }
 
     if (recipient != null) {
       val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
