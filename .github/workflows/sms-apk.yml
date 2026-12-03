@@ -116,7 +116,7 @@ jobs:
         ./gradlew --console=plain \
           -Dorg.gradle.jvmargs="-Xmx7g -XX:MaxMetaspaceSize=1g" \
           -Pkotlin.daemon.jvmargs="-Xmx3g" \
-          :app:assemblePlayProdDebug :app:assemblePlaySelfHostedDebug 2>&1 | tee build.log
+          :Signal-Android:assemblePlayProdDebug :Signal-Android:assemblePlaySelfHostedDebug 2>&1 | tee build.log
 
     - name: Report the failure (log tail as an annotation)
       if: failure()
