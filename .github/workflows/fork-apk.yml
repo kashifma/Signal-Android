@@ -9,28 +9,28 @@
 #   CUSTOM_SERVER_PROPERTIES  contents of custom-server.properties (see custom-server.properties.example)
 #   SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD
 #     a stable signing key, so new builds install over old ones without losing data
-name: SMS APK build
+name: Fork APK build
 
 on:
   push:
-    branches: [ 'sms/build' ]
+    branches: [ 'kashif/build' ]
   workflow_dispatch:
 
 permissions:
   contents: write # to publish the draft release
 
 concurrency:
-  group: sms-apk-${{ github.ref }}
+  group: fork-apk-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   LIBSIGNAL_REPO: kashifma/libsignal
-  LIBSIGNAL_REF: sms/build
+  LIBSIGNAL_REF: kashif/build
 
 jobs:
   # One-off helper, run by a commit whose message contains [write-verification-metadata]: records
   # checksums for dependencies missing from gradle/verification-metadata.xml (libsignal's build
-  # tooling) and pushes the result to sms/verification-metadata for review. Builds no APK.
+  # tooling) and pushes the result to kashif/verification-metadata for review. Builds no APK.
   verification-metadata:
     if: contains(github.event.head_commit.message, '[write-verification-metadata]')
     runs-on: ubuntu-latest
@@ -57,12 +57,12 @@ jobs:
           echo "::error title=Build failed::$t"
           exit 1
         fi
-        git config user.name "sms-apk workflow"
-        git config user.email "sms-apk@users.noreply.github.com"
-        git checkout -b sms/verification-metadata
+        git config user.name "fork-apk workflow"
+        git config user.email "fork-apk@users.noreply.github.com"
+        git checkout -b kashif/verification-metadata
         git add gradle/verification-metadata.xml
         git commit -m "Checksums written by --write-verification-metadata (for review)"
-        git push -f origin sms/verification-metadata
+        git push -f origin kashif/verification-metadata
 
   apk:
     if: ${{ !contains(github.event.head_commit.message, '[write-verification-metadata]') }}
@@ -176,6 +176,6 @@ jobs:
         find app/build/outputs/apk -name '*.apk' \( -name '*arm64*' -o -name '*universal*' \) -exec cp {} out/ \;
         ls -la out
         libsignal_sha=$(git -C libsignal rev-parse --short HEAD)
-        gh release create "sms-apk-${GITHUB_RUN_NUMBER}" out/*.apk --draft --target "$GITHUB_SHA" \
-          --title "SMS APK build ${GITHUB_RUN_NUMBER}" \
-          --notes "Signal-Android ${GITHUB_SHA::7} (sms/build) with libsignal ${libsignal_sha} (${LIBSIGNAL_REF}). Debug build; libsignal native code is arm64-only, so install an arm64 APK on a 64-bit ARM phone."
+        gh release create "apk-${GITHUB_RUN_NUMBER}" out/*.apk --draft --target "$GITHUB_SHA" \
+          --title "APK build ${GITHUB_RUN_NUMBER}" \
+          --notes "Signal-Android ${GITHUB_SHA::7} (kashif/build) with libsignal ${libsignal_sha} (${LIBSIGNAL_REF}). Debug build; libsignal native code is arm64-only, so install an arm64 APK on a 64-bit ARM phone."
