@@ -29,6 +29,19 @@ plugins {
 }
 
 val staticIps = Properties().apply { file("static-ips.properties").reader().use { load(it) } }
+
+// Settings for the "selfHosted" environment flavor, which points the app at your own Signal-Server
+// deployment. Copy custom-server.properties.example to custom-server.properties (not committed) and
+// fill it in. Every other flavor ignores this file.
+val customServer = Properties().apply {
+  rootProject.file("custom-server.properties").takeIf { it.exists() }?.reader()?.use { load(it) }
+}
+
+fun customServerValue(key: String, default: String): String {
+  return customServer.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() } ?: default
+}
+
+fun quoted(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 staticIps.stringPropertyNames().forEach { rootProject.extra[it] = staticIps.getProperty(it) }
 
 val canonicalVersionCode = 1786
@@ -314,6 +327,7 @@ android {
 
     buildConfigField("String", "BUILD_DISTRIBUTION_TYPE", "\"unset\"")
     buildConfigField("String", "BUILD_ENVIRONMENT_TYPE", "\"unset\"")
+    buildConfigField("boolean", "SELF_HOSTED_SERVER", "false")
     buildConfigField("String", "BUILD_VARIANT_TYPE", "\"unset\"")
     buildConfigField("String", "BADGE_STATIC_ROOT", "\"https://updates2.signal.org/static/badges/\"")
     buildConfigField("String", "STRIPE_BASE_URL", "\"https://api.stripe.com/v1\"")
@@ -515,6 +529,55 @@ android {
       buildConfigField("int", "LIBSIGNAL_LOG_LEVEL", "org.signal.libsignal.protocol.logging.SignalProtocolLogger.DEBUG")
 
       buildConfigField("String", "BUILD_ENVIRONMENT_TYPE", "\"Staging\"")
+      buildConfigField("String", "STRIPE_PUBLISHABLE_KEY", "\"pk_test_sngOd8FnXNkpce9nPXawKrJD00kIDngZkD\"")
+    }
+
+    // Your own Signal-Server deployment. Values come from custom-server.properties; anything left
+    // unset falls back to an unresolvable ".invalid" host (or, for keys and parameters, the
+    // production value, which will not work with your server). Installs alongside the Play app.
+    create("selfHosted") {
+      dimension = "environment"
+
+      applicationIdSuffix = ".selfhosted"
+
+      val unset = "self-hosted.invalid"
+      buildConfigField("boolean", "SELF_HOSTED_SERVER", "true")
+      buildConfigField("String", "SIGNAL_URL", quoted(customServerValue("signalUrl", "https://chat.$unset")))
+      buildConfigField("String", "STORAGE_URL", quoted(customServerValue("storageUrl", "https://storage.$unset")))
+      buildConfigField("String", "SIGNAL_CDN_URL", quoted(customServerValue("cdnUrl", "https://cdn.$unset")))
+      buildConfigField("String", "SIGNAL_CDN2_URL", quoted(customServerValue("cdn2Url", "https://cdn2.$unset")))
+      buildConfigField("String", "SIGNAL_CDN3_URL", quoted(customServerValue("cdn3Url", "https://cdn3.$unset")))
+      buildConfigField("String", "SIGNAL_CDSI_URL", quoted(customServerValue("cdsiUrl", "https://cdsi.$unset")))
+      buildConfigField("String", "SIGNAL_SVR2_URL", quoted(customServerValue("svr2Url", "https://svr2.$unset")))
+      buildConfigField("String", "SIGNAL_SFU_URL", quoted(customServerValue("sfuUrl", "https://sfu.$unset")))
+      buildConfigField("String", "SIGNAL_STAGING_SFU_URL", quoted(customServerValue("sfuUrl", "https://sfu.$unset")))
+      buildConfigField("String", "CONTENT_PROXY_HOST", quoted(customServerValue("contentProxyHost", "contentproxy.$unset")))
+      buildConfigField("String", "SIGNAL_CAPTCHA_URL", quoted(customServerValue("captchaUrl", "https://captcha.$unset/registration/generate.html")))
+      buildConfigField("String", "RECAPTCHA_PROOF_URL", quoted(customServerValue("captchaProofUrl", "https://captcha.$unset/challenge/generate.html")))
+
+      // No static fallback IPs: the app must resolve your hostnames normally.
+      for (field in listOf("SERVICE", "STORAGE", "CDN", "CDN2", "CDN3", "SFU", "CONTENT_PROXY", "CDSI", "SVR2")) {
+        buildConfigField("String[]", "SIGNAL_${field}_IPS", "new String[]{}")
+      }
+
+      buildConfigField("String", "SVR2_MRENCLAVE_LEGACY", "\"\"")
+      buildConfigField("String", "SVR2_MRENCLAVE", quoted(customServerValue("svr2Mrenclave", "fdbbacdc0c043d0d53fe1440f62728de0386f45ab0a275bd8f99e03a02af355e")))
+      val trustRoots = customServerValue("unidentifiedSenderTrustRoots", "BXu6QIKVz5MA8gstzfOgRQGqyLqOwNKHL6INkv3IHWMF")
+        .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+      buildConfigField("String[]", "UNIDENTIFIED_SENDER_TRUST_ROOTS", "new String[]{ ${trustRoots.joinToString { quoted(it) }} }")
+      for ((field, key) in listOf(
+        "ZKGROUP_SERVER_PUBLIC_PARAMS" to "zkgroupServerPublicParams",
+        "GENERIC_SERVER_PUBLIC_PARAMS" to "genericServerPublicParams",
+        "BACKUP_SERVER_PUBLIC_PARAMS" to "backupServerPublicParams"
+      )) {
+        customServer.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }?.let { buildConfigField("String", field, quoted(it)) }
+      }
+
+      // libsignal's own connections (chat, CDSI, SVR2, SVR-B) use its CUSTOM environment, whose
+      // hostnames are fixed when libsignal is compiled (LIBSIGNAL_CUSTOM_*_HOST variables).
+      buildConfigField("org.signal.libsignal.net.Network.Environment", "LIBSIGNAL_NET_ENV", "org.signal.libsignal.net.Network.Environment.CUSTOM")
+      buildConfigField("String", "MOBILE_COIN_ENVIRONMENT", "\"testnet\"")
+      buildConfigField("String", "BUILD_ENVIRONMENT_TYPE", "\"SelfHosted\"")
       buildConfigField("String", "STRIPE_PUBLISHABLE_KEY", "\"pk_test_sngOd8FnXNkpce9nPXawKrJD00kIDngZkD\"")
     }
   }

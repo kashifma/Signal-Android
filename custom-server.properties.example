@@ -1,0 +1,40 @@
+# Settings for the "selfHosted" build flavor, which points the app at your own Signal-Server.
+#
+# Copy this file to custom-server.properties (ignored by git) for local builds. For the GitHub
+# Actions build, store the same contents in the repository secret CUSTOM_SERVER_PROPERTIES.
+# Every other flavor ignores these settings, so Play/production builds keep using Signal's servers.
+#
+# Anything left blank falls back to a ".invalid" hostname that never resolves, or, for keys and
+# parameters, Signal's production value, which will not work with your server.
+
+# --- Services the app reaches directly (full URLs) ---
+signalUrl=https://chat.example.com
+storageUrl=https://storage.example.com
+cdnUrl=https://cdn.example.com
+cdn2Url=https://cdn2.example.com
+cdn3Url=https://cdn3.example.com
+cdsiUrl=https://cdsi.example.com
+svr2Url=https://svr2.example.com
+sfuUrl=https://sfu.example.com
+contentProxyHost=contentproxy.example.com
+captchaUrl=https://captcha.example.com/registration/generate.html
+captchaProofUrl=https://captcha.example.com/challenge/generate.html
+
+# --- Services reached through libsignal (hostnames only) ---
+# These are compiled into libsignal itself (LIBSIGNAL_CUSTOM_*_HOST), so changing them needs a
+# libsignal rebuild. The CI workflow exports them for you.
+chatHost=chat.example.com
+cdsiHost=cdsi.example.com
+svr2Host=svr2.example.com
+svrbHost=svrb.example.com
+
+# --- Your server's public keys and parameters (base64, from your Signal-Server configuration) ---
+# Sealed sender certificate trust root(s), comma-separated.
+unidentifiedSenderTrustRoots=
+# zkgroup ServerPublicParams for your server's zkgroup secret params.
+zkgroupServerPublicParams=
+genericServerPublicParams=
+backupServerPublicParams=
+# SVR2 enclave measurement (hex). Leave blank to keep Signal's, which only works if you run the
+# same reproducible enclave build.
+svr2Mrenclave=

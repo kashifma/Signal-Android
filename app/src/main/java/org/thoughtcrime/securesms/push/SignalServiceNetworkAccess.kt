@@ -295,7 +295,9 @@ class SignalServiceNetworkAccess(context: Context) {
   }
 
   fun getConfiguration(e164: String?): SignalServiceConfiguration {
-    if (e164 == null || SignalStore.proxy.isProxyEnabled) {
+    // Censorship circumvention routes through Signal's own fronting hosts, which would bypass a
+    // self-hosted server, so self-hosted builds always connect directly.
+    if (e164 == null || SignalStore.proxy.isProxyEnabled || BuildConfig.SELF_HOSTED_SERVER) {
       return uncensoredConfiguration
     }
 

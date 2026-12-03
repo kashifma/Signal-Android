@@ -34,3 +34,6 @@ kls_database.db
 .kotlin
 lefthook-local.yml
 sample-videos/
+
+# Self-hosted server settings (see custom-server.properties.example)
+custom-server.properties

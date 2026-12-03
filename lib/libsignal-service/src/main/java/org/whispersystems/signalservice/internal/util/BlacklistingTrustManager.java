@@ -92,6 +92,10 @@ public class BlacklistingTrustManager implements X509TrustManager {
   public static TrustManager[] createFor(TrustStore trustStore) {
     try {
       InputStream keyStoreInputStream = trustStore.getKeyStoreInputStream();
+      if (keyStoreInputStream == null) {
+        // No pinned key store: trust the platform's CAs (used for self-hosted servers).
+        return new TrustManager[] { createForDefaultTrustStore() };
+      }
       KeyStore    keyStore            = KeyStore.getInstance("BKS");
 
       keyStore.load(keyStoreInputStream, trustStore.getKeyStorePassword().toCharArray());
