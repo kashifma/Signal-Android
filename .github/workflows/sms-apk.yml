@@ -28,7 +28,37 @@ env:
   LIBSIGNAL_REF: sms/build
 
 jobs:
+  # One-off helper, run by a commit whose message contains [write-verification-metadata]: records
+  # checksums for dependencies missing from gradle/verification-metadata.xml (libsignal's build
+  # tooling) and pushes the result to sms/verification-metadata for review. Builds no APK.
+  verification-metadata:
+    if: contains(github.event.head_commit.message, '[write-verification-metadata]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
+      with:
+        repository: ${{ env.LIBSIGNAL_REPO }}
+        ref: ${{ env.LIBSIGNAL_REF }}
+        path: libsignal
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 21
+    - name: Write and push verification metadata
+      run: |
+        echo "libsignalClientPath=libsignal" >> gradle.properties
+        ./gradlew --console=plain --write-verification-metadata sha256 help > metadata.log 2>&1 || { tail -n 40 metadata.log; exit 1; }
+        git config user.name "sms-apk workflow"
+        git config user.email "sms-apk@users.noreply.github.com"
+        git checkout -b sms/verification-metadata
+        git add gradle/verification-metadata.xml
+        git commit -m "Checksums written by --write-verification-metadata (for review)"
+        git push -f origin sms/verification-metadata
+
   apk:
+    if: ${{ !contains(github.event.head_commit.message, '[write-verification-metadata]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
 
