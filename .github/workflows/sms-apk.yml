@@ -53,9 +53,11 @@ jobs:
         java-version: 21
 
     - name: Install Rust and protoc
+      id: rust
       working-directory: libsignal
       run: |
         rustup toolchain install "$(cat rust-toolchain)" --profile minimal --target aarch64-linux-android
+        sudo apt-get update -qq > /dev/null
         sudo apt-get install -y -qq protobuf-compiler > /dev/null
 
     - uses: Swatinem/rust-cache@v2
@@ -66,6 +68,7 @@ jobs:
     - uses: gradle/actions/setup-gradle@v4
 
     - name: Configure build
+      id: configure
       env:
         CUSTOM_SERVER_PROPERTIES: ${{ secrets.CUSTOM_SERVER_PROPERTIES }}
         SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -81,10 +84,14 @@ jobs:
         else
           echo "Self-hosted server settings: none (that APK will point at .invalid hosts)"
         fi
-        prop() { [ -f custom-server.properties ] && sed -n "s/^$1=//p" custom-server.properties | tr -d '\r' | head -1; }
+        prop() {
+          if [ -f custom-server.properties ]; then
+            sed -n "s/^$1=//p" custom-server.properties | tr -d '\r' | head -1
+          fi
+        }
         for pair in CHAT:chatHost CDSI:cdsiHost SVR2:svr2Host SVRB:svrbHost; do
           value=$(prop "${pair#*:}")
-          [ -n "$value" ] && echo "LIBSIGNAL_CUSTOM_${pair%%:*}_HOST=$value" >> "$GITHUB_ENV"
+          if [ -n "$value" ]; then echo "LIBSIGNAL_CUSTOM_${pair%%:*}_HOST=$value" >> "$GITHUB_ENV"; fi
         done
 
         if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
@@ -101,6 +108,7 @@ jobs:
         fi
 
     - name: Build APKs
+      id: build
       env:
         ORG_GRADLE_PROJECT_androidArchs: arm64 # libsignal native code for arm64 phones only
       run: |
@@ -114,7 +122,8 @@ jobs:
       if: failure()
       run: |
         [ -f build.log ] || echo "no build log" > build.log
-        tail_text=$( (grep -E '^e: |error:|ERROR|FAILURE|What went wrong' -A4 build.log | tail -n 60; echo '--- last lines ---'; tail -n 25 build.log) )
+        steps_line="rust=${{ steps.rust.outcome }} configure=${{ steps.configure.outcome }} build=${{ steps.build.outcome }}"
+        tail_text=$(echo "$steps_line";  (grep -E '^e: |error:|ERROR|FAILURE|What went wrong' -A4 build.log | tail -n 60; echo '--- last lines ---'; tail -n 25 build.log) )
         tail_text=${tail_text//'%'/'%25'}
         tail_text=${tail_text//$'\r'/'%0D'}
         tail_text=${tail_text//$'\n'/'%0A'}
