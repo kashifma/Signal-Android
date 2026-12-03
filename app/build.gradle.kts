@@ -101,6 +101,8 @@ val selectableVariants = listOf(
   "playStagingRelease",
   "playProdQuickstart",
   "playStagingQuickstart",
+  "playSelfHostedDebug",
+  "playSelfHostedRelease",
   "websiteProdSpinner",
   "websiteProdRelease",
   "githubProdSpinner",
